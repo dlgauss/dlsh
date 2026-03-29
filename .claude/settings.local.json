@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(go get:*)",
+      "Bash(go mod:*)",
+      "Bash(go test:*)",
+      "Bash(go build:*)",
+      "Bash(go vet:*)",
+      "Bash(./dlsh --help)",
+      "Bash(./dlsh edit:*)",
+      "Bash(make build-arm64:*)",
+      "Bash(go fmt:*)",
+      "Bash(head -5 /workspaces/dlsh/cmd/*.go)",
+      "Bash(head -5 /workspaces/dlsh/internal/**/*.go)",
+      "Bash(go list:*)",
+      "Bash(find . -name '*_test.go' -exec sed -i 's/Username: \"\"dan\"\"/Username: \"\"user\"\"/g' {} +)",
+      "Bash(find . -name '*_test.go' -exec sed -i 's/\"\"dan@/\"\"user@/g' {} +)"
+    ]
+  }
+}
