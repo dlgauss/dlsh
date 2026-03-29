@@ -24,10 +24,12 @@ type Host struct {
 	UpdatedAt     time.Time
 }
 
-// GenerateShortName creates a short alias from tags and name.
-// First letter of each tag + first letter of each word in name (split by -).
-// Example: tags="personal", name="web-prod" → "pwp"
-func GenerateShortName(tags, name string) string {
+// generateShortNameLevel creates a short alias from tags and name.
+// level controls how many letters per name word: 1 = first letter, 2 = first two, etc.
+// Tags always contribute their first letter only.
+// Example: tags="personal", name="web-prod", level=1 → "pwp"
+// Example: tags="personal", name="post-server", level=2 → "ppos"
+func generateShortNameLevel(tags, name string, level int) string {
 	var s strings.Builder
 	for _, t := range strings.Split(tags, ",") {
 		t = strings.TrimSpace(t)
@@ -37,25 +39,46 @@ func GenerateShortName(tags, name string) string {
 	}
 	for _, w := range strings.Split(name, "-") {
 		w = strings.TrimSpace(w)
-		if w != "" {
-			s.WriteByte(strings.ToLower(w)[0])
+		if w == "" {
+			continue
 		}
+		w = strings.ToLower(w)
+		n := level
+		if n > len(w) {
+			n = len(w)
+		}
+		s.WriteString(w[:n])
 	}
 	return s.String()
 }
 
-// UniqueShortName generates a short name and appends a number if it collides.
+// GenerateShortName creates a short alias using first letter of each tag
+// and first letter of each word in the name.
+func GenerateShortName(tags, name string) string {
+	return generateShortNameLevel(tags, name, 1)
+}
+
+// UniqueShortName generates a short name, expanding letters on collision.
+// First tries 1 letter per word, then 2, then 3, then falls back to numbers.
 func (s *Store) UniqueShortName(tags, name string, excludeID int64) string {
-	base := GenerateShortName(tags, name)
-	candidate := base
-	n := 2
-	for {
+	for level := 1; level <= 3; level++ {
+		candidate := generateShortNameLevel(tags, name, level)
 		var count int
 		s.db.QueryRow("SELECT COUNT(*) FROM hosts WHERE short_name=? AND id!=?", candidate, excludeID).Scan(&count)
 		if count == 0 {
 			return candidate
 		}
-		candidate = fmt.Sprintf("%s%d", base, n)
+	}
+	// Fall back to number suffix on the base
+	base := generateShortNameLevel(tags, name, 1)
+	n := 2
+	for {
+		candidate := fmt.Sprintf("%s%d", base, n)
+		var count int
+		s.db.QueryRow("SELECT COUNT(*) FROM hosts WHERE short_name=? AND id!=?", candidate, excludeID).Scan(&count)
+		if count == 0 {
+			return candidate
+		}
 		n++
 	}
 }
