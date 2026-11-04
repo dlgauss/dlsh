@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"github.com/dlgauss/dlsh/internal/db"
+	"github.com/dlgauss/dlsh/internal/tunnel"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/textinput"
@@ -18,6 +19,7 @@ type HostListModel struct {
 	tagFilter     []string
 	allTags       []string
 	store         *db.Store
+	tunnels       *tunnel.Manager
 	width         int
 	height        int
 	confirmDelete bool
@@ -26,13 +28,14 @@ type HostListModel struct {
 	err           error
 }
 
-func NewHostListModel(store *db.Store, width, height int) HostListModel {
+func NewHostListModel(store *db.Store, tunnels *tunnel.Manager, width, height int) HostListModel {
 	fi := textinput.New()
 	fi.Placeholder = "filter..."
 	fi.CharLimit = 64
 
 	return HostListModel{
 		store:       store,
+		tunnels:     tunnels,
 		width:       width,
 		height:      height,
 		filterInput: fi,
@@ -67,6 +70,12 @@ func (m HostListModel) Update(msg tea.Msg) (HostListModel, tea.Cmd) {
 			case "y", "Y":
 				id := m.deleteTarget
 				m.confirmDelete = false
+				// The host's forwards are deleted with it, so end their tunnels first.
+				if fwds, err := m.store.ListForwards(id); err == nil {
+					for _, fwd := range fwds {
+						m.tunnels.Stop(fwd.ID)
+					}
+				}
 				m.store.DeleteHost(id)
 				m.store.Save()
 				syncSSHConfig(m.store)
@@ -116,6 +125,9 @@ func (m HostListModel) Update(msg tea.Msg) (HostListModel, tea.Cmd) {
 			if m.cursor > 0 {
 				m.cursor--
 			}
+
+		case "tab":
+			return m, func() tea.Msg { return switchToForwardsMsg{} }
 
 		case "/":
 			m.filtering = true
@@ -256,7 +268,7 @@ func (m HostListModel) View() string {
 	var b strings.Builder
 
 	// Title
-	b.WriteString(TitleStyle.Render("dlsh"))
+	b.WriteString(renderTabs(true))
 	if len(m.tagFilter) > 0 {
 		b.WriteString("  ")
 		for _, t := range m.tagFilter {
@@ -337,6 +349,7 @@ func (m HostListModel) View() string {
 		HelpKeyStyle.Render("a") + HelpStyle.Render("dd  ") +
 		HelpKeyStyle.Render("e") + HelpStyle.Render("dit  ") +
 		HelpKeyStyle.Render("d") + HelpStyle.Render("el  ") +
+		HelpKeyStyle.Render("tab") + HelpStyle.Render(" forwards  ") +
 		HelpKeyStyle.Render("?") + HelpStyle.Render(" help"))
 	b.WriteString("\n")
 
@@ -374,7 +387,8 @@ func (m HostListModel) renderHelp() string {
 		{"a", "Add new host"},
 		{"e", "Edit selected host"},
 		{"d", "Delete selected host"},
-		{"p", "Port forwards"},
+		{"Tab", "Switch to Forwards tab"},
+		{"p", "Forwards for selected host"},
 		{"s", "SCP file transfer"},
 		{"c", "Copy SSH command"},
 		{"?", "Toggle this help"},

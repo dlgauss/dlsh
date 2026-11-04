@@ -65,3 +65,37 @@ func TestForwardCascadeDelete(t *testing.T) {
 		t.Fatalf("expected 0 forwards after host delete, got %d", len(fwds))
 	}
 }
+
+func TestForwardBindAddress(t *testing.T) {
+	store, _ := testStore(t)
+	defer store.Close()
+
+	h := &Host{Name: "h", Hostname: "10.0.0.1", Port: 22, Username: "u"}
+	store.CreateHost(h)
+
+	defaulted := &PortForward{HostID: h.ID, Label: "a", LocalPort: 1000, RemotePort: 1000}
+	if err := store.CreateForward(defaulted); err != nil {
+		t.Fatal(err)
+	}
+	if defaulted.BindAddress != "127.0.0.1" {
+		t.Errorf("expected loopback default, got %q", defaulted.BindAddress)
+	}
+
+	defaulted.BindAddress = "0.0.0.0"
+	defaulted.Label = "renamed"
+	if err := store.UpdateForward(defaulted); err != nil {
+		t.Fatal(err)
+	}
+
+	other := &Host{Name: "h2", Hostname: "10.0.0.2", Port: 22, Username: "u"}
+	store.CreateHost(other)
+	store.CreateForward(&PortForward{HostID: other.ID, Label: "b", LocalPort: 2000, RemotePort: 2000})
+
+	all, err := store.ListAllForwards()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(all) != 2 || all[1].Label != "renamed" || all[1].BindAddress != "0.0.0.0" {
+		t.Errorf("unexpected forwards: %+v", all)
+	}
+}

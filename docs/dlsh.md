@@ -85,6 +85,7 @@ CREATE TABLE port_forwards (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     host_id    INTEGER NOT NULL REFERENCES hosts(id) ON DELETE CASCADE,
     label      TEXT NOT NULL,
+    bind_address TEXT DEFAULT '127.0.0.1',
     local_port INTEGER NOT NULL,
     remote_host TEXT DEFAULT '127.0.0.1',
     remote_port INTEGER NOT NULL
@@ -171,7 +172,8 @@ dlsh                                                personal
 - `a` — add new host (opens form)
 - `e` — edit selected host
 - `d` — delete selected (with y/n confirmation)
-- `p` — port forward manager for selected host
+- `Tab` — switch between the Hosts and Forwards tabs
+- `p` — Forwards tab filtered to selected host
 - `s` — SCP dialog
 - `c` — copy SSH command to clipboard
 - `?` — help overlay
@@ -201,13 +203,16 @@ Validation: Name required (no spaces), Hostname required, Port 1-65535, Username
 #### 4. Port Forward Manager
 
 ```
-Port Forwards — web-prod
+dlsh   Hosts   Forwards
 
-  * postgres     localhost:5432 -> 127.0.0.1:5432
-    redis        localhost:6379 -> 127.0.0.1:6379
+  STATUS      LABEL        LISTEN                TARGET                VIA
+  ● up        postgres     0.0.0.0:7432          127.0.0.1:7432        web-prod
+  ○ stopped   redis        127.0.0.1:6379        127.0.0.1:6379        web-prod
 
-  enter start/stop  a add  d delete  esc back
+  enter start/stop  add  edit  del  tab hosts  quit
 ```
+
+Each running tunnel has a detached supervisor (`internal/tunnel`) that restarts `ssh` with backoff, outlives dlsh, and stops retrying after authentication or host key errors.
 
 #### 5. SCP Dialog
 

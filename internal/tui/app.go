@@ -6,6 +6,8 @@ package tui
 import (
 	"fmt"
 	"github.com/dlgauss/dlsh/internal/db"
+	"github.com/dlgauss/dlsh/internal/tunnel"
+	"path/filepath"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -28,6 +30,7 @@ type AppModel struct {
 	scp      SCPModel
 	forward  ForwardModel
 	store    *db.Store
+	tunnels  *tunnel.Manager
 	width    int
 	height   int
 	dbPath   string
@@ -40,6 +43,7 @@ func NewApp(dbPath, saltPath string, firstRun bool) AppModel {
 	return AppModel{
 		state:    StatePassword,
 		password: NewPasswordModel(firstRun, dbPath, saltPath),
+		tunnels:  tunnel.NewManager(filepath.Join(filepath.Dir(dbPath), "fwd")),
 		dbPath:   dbPath,
 		saltPath: saltPath,
 	}
@@ -54,10 +58,10 @@ func (m AppModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
-		if m.state == StateHostList {
-			m.hostList.width = msg.Width
-			m.hostList.height = msg.Height
-		}
+		m.hostList.width = msg.Width
+		m.hostList.height = msg.Height
+		m.forward.width = msg.Width
+		m.forward.height = msg.Height
 		return m, nil
 
 	case PasswordEnteredMsg:
@@ -70,7 +74,8 @@ func (m AppModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.store = store
 		m.state = StateHostList
-		m.hostList = NewHostListModel(store, m.width, m.height)
+		m.hostList = NewHostListModel(store, m.tunnels, m.width, m.height)
+		m.forward = NewForwardModel(store, m.tunnels, m.width, m.height)
 		return m, m.hostList.Init()
 
 	case PasswordErrorMsg:
@@ -84,8 +89,8 @@ func (m AppModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case HostSavedMsg:
 		m.state = StateHostList
-		m.hostList = NewHostListModel(m.store, m.width, m.height)
-		return m, m.hostList.Init()
+		m.hostList = NewHostListModel(m.store, m.tunnels, m.width, m.height)
+		return m, tea.Batch(m.hostList.Init(), m.applyHostTunnelChanges(msg.Host))
 
 	case FormCancelledMsg:
 		m.state = StateHostList
@@ -116,8 +121,11 @@ func (m AppModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case openForwardMsg:
 		m.state = StateForward
-		m.forward = NewForwardModel(msg.host, m.store, m.width, m.height)
-		return m, m.forward.Init()
+		return m, m.forward.activate(msg.host.ID)
+
+	case switchToForwardsMsg:
+		m.state = StateForward
+		return m, m.forward.activate(0)
 
 	case forwardBackMsg:
 		m.state = StateHostList
@@ -170,6 +178,31 @@ func (m AppModel) View() string {
 	default:
 		return ""
 	}
+}
+
+// applyHostTunnelChanges carries a host edit over to its running tunnels.
+func (m AppModel) applyHostTunnelChanges(host db.Host) tea.Cmd {
+	store := m.store
+	tunnels := m.tunnels
+	return func() tea.Msg {
+		fwds, err := store.ListForwards(host.ID)
+		if err != nil {
+			return nil
+		}
+		for _, fwd := range fwds {
+			applyTunnelChange(tunnels, host, fwd)
+		}
+		return nil
+	}
+}
+
+// renderTabs draws the top-level tab bar.
+func renderTabs(hostsActive bool) string {
+	hosts, forwards := DimStyle.Render(" Hosts "), SelectedStyle.Render(" Forwards ")
+	if hostsActive {
+		hosts, forwards = SelectedStyle.Render(" Hosts "), DimStyle.Render(" Forwards ")
+	}
+	return TitleStyle.Render("dlsh") + "  " + hosts + " " + forwards
 }
 
 // Messages for state transitions

@@ -47,7 +47,7 @@ var forwardCmd = &cobra.Command{
 					return err
 				}
 
-				fmt.Fprintf(os.Stderr, "Forwarding localhost:%d -> %s:%d (Ctrl+C to stop)\n", fwd.LocalPort, fwd.RemoteHost, fwd.RemotePort)
+				fmt.Fprintf(os.Stderr, "Forwarding %s:%d -> %s:%d (Ctrl+C to stop)\n", fwd.BindAddress, fwd.LocalPort, fwd.RemoteHost, fwd.RemotePort)
 
 				sig := make(chan os.Signal, 1)
 				signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)

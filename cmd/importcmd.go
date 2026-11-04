@@ -74,11 +74,12 @@ var importCmd = &cobra.Command{
 
 				for _, ef := range eh.Forwards {
 					store.CreateForward(&db.PortForward{
-						HostID:     h.ID,
-						Label:      ef.Label,
-						LocalPort:  ef.LocalPort,
-						RemoteHost: ef.RemoteHost,
-						RemotePort: ef.RemotePort,
+						HostID:      h.ID,
+						Label:       ef.Label,
+						BindAddress: ef.BindAddress,
+						LocalPort:   ef.LocalPort,
+						RemoteHost:  ef.RemoteHost,
+						RemotePort:  ef.RemotePort,
 					})
 				}
 				created++

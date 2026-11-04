@@ -3,7 +3,9 @@ package tui
 import (
 	"fmt"
 	"github.com/dlgauss/dlsh/internal/db"
+	"os"
 	"os/user"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -49,7 +51,7 @@ func NewFormModel(store *db.Store, host *db.Host, width, height int) FormModel {
 	inputs[fieldHostname].Placeholder = "10.0.1.50 or example.com"
 	inputs[fieldPort].Placeholder = "22"
 	inputs[fieldUsername].Placeholder = "admin"
-	inputs[fieldIdentityKey].Placeholder = "~/.ssh/id_ed25519"
+	inputs[fieldIdentityKey].Placeholder = "default (ssh agent / ~/.ssh)"
 	inputs[fieldProxyJump].Placeholder = "bastion (optional)"
 	inputs[fieldTags].Placeholder = "prod,api (comma-separated)"
 	inputs[fieldNotes].Placeholder = "optional notes"
@@ -157,6 +159,26 @@ func (m FormModel) validate() error {
 		return fmt.Errorf("username is required")
 	}
 
+	return validateIdentityKey(strings.TrimSpace(m.inputs[fieldIdentityKey].Value()))
+}
+
+// validateIdentityKey catches mistyped key paths. Empty means ssh's defaults.
+func validateIdentityKey(path string) error {
+	if path == "" {
+		return nil
+	}
+	resolved := path
+	if rest, ok := strings.CutPrefix(path, "~/"); ok {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return nil
+		}
+		resolved = filepath.Join(home, rest)
+	}
+	info, err := os.Stat(resolved)
+	if err != nil || info.IsDir() {
+		return fmt.Errorf("identity key not found: %s (leave empty for the default)", path)
+	}
 	return nil
 }
 

@@ -21,6 +21,9 @@ var (
 	SuccessStyle = lipgloss.NewStyle().
 			Foreground(lipgloss.Color("46"))
 
+	WarnStyle = lipgloss.NewStyle().
+			Foreground(lipgloss.Color("214"))
+
 	HelpStyle = lipgloss.NewStyle().
 			Foreground(lipgloss.Color("241"))
 

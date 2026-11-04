@@ -113,6 +113,7 @@ func (s *Store) migrate() error {
 			id          INTEGER PRIMARY KEY AUTOINCREMENT,
 			host_id     INTEGER NOT NULL REFERENCES hosts(id) ON DELETE CASCADE,
 			label       TEXT NOT NULL,
+			bind_address TEXT DEFAULT '127.0.0.1',
 			local_port  INTEGER NOT NULL,
 			remote_host TEXT DEFAULT '127.0.0.1',
 			remote_port INTEGER NOT NULL
@@ -128,6 +129,9 @@ func (s *Store) migrate() error {
 	// Migration: add short_name column to existing databases
 	s.db.Exec("ALTER TABLE hosts ADD COLUMN short_name TEXT DEFAULT ''")
 	s.db.Exec("CREATE INDEX IF NOT EXISTS idx_hosts_short_name ON hosts(short_name)")
+
+	// Migration: add bind_address column to existing databases
+	s.db.Exec("ALTER TABLE port_forwards ADD COLUMN bind_address TEXT DEFAULT '127.0.0.1'")
 
 	// Backfill short names for any hosts that don't have one
 	rows, err := s.db.Query("SELECT id, name, tags FROM hosts WHERE short_name = '' OR short_name IS NULL")

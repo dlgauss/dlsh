@@ -13,10 +13,11 @@ func init() {
 }
 
 type ExportForward struct {
-	Label      string `json:"label"`
-	LocalPort  int    `json:"local_port"`
-	RemoteHost string `json:"remote_host"`
-	RemotePort int    `json:"remote_port"`
+	Label       string `json:"label"`
+	BindAddress string `json:"bind_address,omitempty"`
+	LocalPort   int    `json:"local_port"`
+	RemoteHost  string `json:"remote_host"`
+	RemotePort  int    `json:"remote_port"`
 }
 
 type ExportHost struct {
@@ -62,10 +63,11 @@ var exportCmd = &cobra.Command{
 			fwds, _ := store.ListForwards(h.ID)
 			for _, f := range fwds {
 				eh.Forwards = append(eh.Forwards, ExportForward{
-					Label:      f.Label,
-					LocalPort:  f.LocalPort,
-					RemoteHost: f.RemoteHost,
-					RemotePort: f.RemotePort,
+					Label:       f.Label,
+					BindAddress: f.BindAddress,
+					LocalPort:   f.LocalPort,
+					RemoteHost:  f.RemoteHost,
+					RemotePort:  f.RemotePort,
 				})
 			}
 

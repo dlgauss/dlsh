@@ -14,7 +14,7 @@ A lightweight SSH connection manager with a terminal UI, encrypted storage, and 
 - **Short names** — auto-generated 2-4 character aliases for quick access (e.g. `dlsh c pwp`)
 - **Tag filtering** — organize hosts with tags, filter with AND logic (`prod+api`)
 - **SSH config sync** — automatically syncs hosts to `~/.ssh/config` so they work with plain `ssh` too
-- **Port forwarding** — save and manage port forward configurations per host
+- **Port forwarding** — a Forwards tab for tunnels across all hosts that keep running after you quit and reconnect automatically
 - **SCP transfers** — built-in file transfer dialog
 - **Single binary** — pure Go, no CGo, cross-compiles to ARM64
 
@@ -83,7 +83,8 @@ dlsh ─────────────────────────
 | `a` | Add new host |
 | `e` | Edit selected host |
 | `d` | Delete selected host (with confirmation) |
-| `p` | Manage port forwards for selected host |
+| `Tab` | Switch between the Hosts and Forwards tabs |
+| `p` | Open the Forwards tab for selected host |
 | `s` | SCP file transfer dialog |
 | `c` | Copy SSH command to clipboard |
 | `?` | Show help |
@@ -160,12 +161,33 @@ dlsh scp myhost ./config.yaml :/etc/app/config.yaml
 
 ### Port Forwarding
 
-Save port forward configurations per host and start them with one command:
+Press `Tab` to open the Forwards tab, then `a`, choose a host, type the forward, and press `enter`. It is saved and started right away.
+
+The forward uses `ssh -L` syntax, and you can also paste a whole `ssh -L ...` command:
+
+| You type | Listens on | Forwards to |
+|----------|------------|-------------|
+| `7432` | `127.0.0.1:7432` | `127.0.0.1:7432` |
+| `0.0.0.0:7432` | `0.0.0.0:7432` | `127.0.0.1:7432` |
+| `8080:80` | `127.0.0.1:8080` | `127.0.0.1:80` |
+| `8080:db.internal:5432` | `127.0.0.1:8080` | `db.internal:5432` |
+| `0.0.0.0:7432:127.0.0.1:7432` | `0.0.0.0:7432` | `127.0.0.1:7432` |
+
+Tunnels started from the Forwards tab:
+
+- keep running after you quit dlsh, until you stop them with `enter`
+- detect a dead connection within 45 seconds and reconnect automatically
+- need a key that works without a prompt (no passphrase, or loaded in `ssh-agent`), because they reconnect unattended
+- stop retrying after an authentication or host key error, and show the error in the tab
+- do not restart after a reboot
+
+Listening on `0.0.0.0` exposes the port on every network interface, so check your firewall.
+
+To run a saved forward in the foreground instead:
 
 ```bash
-# Start a saved forward (configured in TUI with 'p')
 dlsh forward myhost postgres
-# Forwarding localhost:5432 -> 127.0.0.1:5432 (Ctrl+C to stop)
+# Forwarding 127.0.0.1:5432 -> 127.0.0.1:5432 (Ctrl+C to stop)
 ```
 
 ### Export / Import
